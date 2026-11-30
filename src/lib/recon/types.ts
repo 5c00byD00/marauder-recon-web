@@ -43,7 +43,7 @@ export interface Relationship {
 }
 
 export interface ParseWarning {
-  code: "unknown-type" | "truncated";
+  code: "unknown-type" | "truncated" | "empty-log" | "missing-session";
   message: string;
 }
 
@@ -67,9 +67,11 @@ export interface Mission {
 }
 
 export interface MissionFiles {
-  sessionJson: string;
-  observations: Uint8Array;
-  /** Undefined when probes.rlog is absent. Present (even if header-only) when the file exists. */
+  /** Undefined or blank when session.json is missing. A placeholder manifest is then built from the logs. */
+  sessionJson?: string;
+  /** Undefined when obs.rlog is missing. An empty or header-only log is a present file with no records. */
+  observations?: Uint8Array;
+  /** Undefined when probes.rlog is absent. Present (even if empty or header-only) when the file exists. */
   probes?: Uint8Array;
   relationships?: Uint8Array;
   contexts?: RadioContext[];

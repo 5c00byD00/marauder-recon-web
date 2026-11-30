@@ -1,4 +1,5 @@
 import type { Mission, Observation, RadioContext } from "../recon/types";
+import { categoriesForDevice, type CategoryChip } from "./categories";
 import { contextIbeacon, flagsForDevice, flagsForNetwork, orderFlags, type Flag } from "./identify";
 import { isGroupAddress, vendorForMac } from "./oui";
 import type { IBeacon } from "../recon/ibeacon";
@@ -22,6 +23,7 @@ export interface DeviceReport {
   deauthCount: number;
   ibeacon: IBeacon | null;
   flags: Flag[];
+  categories: CategoryChip[];
 }
 
 export interface NetworkReport {
@@ -115,10 +117,23 @@ function buildDevice(mac: string, rows: Observation[], context: RadioContext | u
   const fix = fixes[fixes.length - 1];
   const recordIbeacon = ordered.find((row) => row.ibeacon)?.ibeacon ?? null;
   const rssiValues = ordered.map((row) => row.rssi);
+  const vendor = vendorForMac(mac);
+  const randomized = (Number.parseInt(mac.slice(0, 2), 16) & 0x02) !== 0;
+  const flags = orderFlags(
+    flagsForDevice({
+      mac,
+      probeSsids,
+      deauthCount,
+      loggedTypes: [...roles],
+      rawTypes: [...new Set(ordered.filter((row) => row.type === "ibeacon").map((row) => row.rawType))],
+      context,
+      recordIbeacon,
+    }),
+  );
   return {
     mac,
-    vendor: vendorForMac(mac),
-    randomized: (Number.parseInt(mac.slice(0, 2), 16) & 0x02) !== 0,
+    vendor,
+    randomized,
     group: isGroupAddress(mac),
     roles: [...roles],
     channels: [...channels].sort((left, right) => left - right),
@@ -133,17 +148,8 @@ function buildDevice(mac: string, rows: Observation[], context: RadioContext | u
     probeSsids,
     deauthCount,
     ibeacon: recordIbeacon ?? contextIbeacon(context),
-    flags: orderFlags(
-      flagsForDevice({
-        mac,
-        probeSsids,
-        deauthCount,
-        loggedTypes: [...roles],
-        rawTypes: [...new Set(ordered.filter((row) => row.type === "ibeacon").map((row) => row.rawType))],
-        context,
-        recordIbeacon,
-      }),
-    ),
+    flags,
+    categories: categoriesForDevice({ flags, randomized, vendor }),
   };
 }
 

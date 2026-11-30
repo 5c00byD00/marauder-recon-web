@@ -10,6 +10,8 @@ const WYZE = "2C:AA:8E:10:20:04";
 const RING = "54:E0:19:10:20:05";
 const ARLO = "FC:9C:98:10:20:06";
 const AXIS = "00:40:8C:10:20:07";
+const BLINK = "70:AD:43:10:20:10";
+const NEST = "64:16:66:10:20:11";
 const GENETEC = "00:BF:15:10:20:08";
 const MOTOROLA = "00:04:7D:10:20:09";
 const LITEON = "E4:AA:EA:10:20:0A";
@@ -59,6 +61,8 @@ export function buildDemoFiles(): IngestFile[] {
     obs(4_000, WYZE, -52, 6, "a", 37_769_360, -122_418_900),
     obs(5_000, RING, -58, 11, "a", 37_769_480, -122_418_700),
     obs(6_000, ARLO, -63, 6, "a"),
+    obs(6_500, BLINK, -54, 6, "a"),
+    obs(6_700, NEST, -59, 11, "a"),
     obs(7_000, AXIS, -70, 36, "a", 37_769_600, -122_418_500),
     obs(8_000, GENETEC, -66, 1, "a"),
     obs(9_000, MOTOROLA, -72, 11, "a"),

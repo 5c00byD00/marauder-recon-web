@@ -7,8 +7,8 @@ Nothing in the mission is sent to a server.
 ## Features
 
 - Open a mission by drag and drop, a multi-file picker, a folder picker, or a `.zip`. The multi-file picker is a normal `<input type="file" multiple>` so it works in Android Chrome, which does not offer folder upload.
-- Parse `session.json`, `obs.rlog`, `probes.rlog`, and `relations.rlog` in the browser.
-- Summary counts, plus filterable and sortable tables for access points, stations, BLE (including iBeacon), probes, deauths, and relationships.
+- Parse `session.json`, `obs.rlog`, `probes.rlog`, and `relations.rlog` in the browser. A 0-byte or header-only log is treated as empty, not as an error. A missing `session.json` still loads, with a reconstructed summary and a warning. Files can also be recognized by their RCN1, PRB1, and REL1 magic bytes when the names do not match.
+- Summary counts, plus filterable and sortable tables for access points, stations, BLE (including iBeacon), probes, deauths, and relationships. Device lists show a category chip (camera/doorbell, ALPR, smart glasses, hacking tool, tracker, and similar) and can be filtered by it.
 - Download `observations.csv` and `mission.json` in the shape produced by upstream `tools/recon_report.py`, and an `identification.json` for the flags.
 - Device identification with a cited rule and a confidence for each hit. The reason is shown on the device.
 - A synthetic demo mission, including an iBeacon and flagged devices, so the app can be tried without hardware.
@@ -23,7 +23,7 @@ Treat a relationship as an observation. A station probing an SSID, or seen near 
 
 Checked against [ESP32Marauder](https://github.com/justcallmekoko/ESP32Marauder) tag `v1.21.0` (`master` at the time of that tag): `tools/recon_report.py`, `tools/recon_converter.py`, `tools/RECON_CONVERTER_README.md`, `esp32_marauder/ReconMission.cpp`, `esp32_marauder/IBeacon.h`, and the wiki pages [Recon](https://github.com/justcallmekoko/ESP32Marauder/wiki/Recon) and [Recon-Desktop-Tool](https://github.com/justcallmekoko/ESP32Marauder/wiki/Recon-Desktop-Tool).
 
-A mission is a `/recon/m####/` directory.
+A mission is a `/recon/m####/` directory. Firmware sometimes writes a 0-byte `relations.rlog` or `probes.rlog` instead of a 4-byte `REL1`/`PRB1` header; both are treated as an empty log. If `session.json` is missing, the app still opens the logs and shows a warning.
 
 | File | Role |
 | --- | --- |
@@ -31,7 +31,7 @@ A mission is a `/recon/m####/` directory.
 | `obs.rlog` | `RCN1` plus 21-byte records: elapsed ms, latitude and longitude as degrees × 1,000,000, MAC, RSSI, channel, type. |
 | `probes.rlog` | Optional `PRB1` records, 45 bytes, with a probe SSID of at most 24 bytes. |
 | `relations.rlog` | Optional `REL1` pairs of station MAC and AP MAC. |
-| `*.pcap` | Present for Wi-Fi missions. Upstream ignores it. This app lists it and does not parse it yet. |
+| `ap_sta_0.pcap` (or other `*.pcap`) | Present for Wi-Fi missions. `session.json` may name it as `/recon/m####/ap_sta_0.pcap`. Upstream ignores it. This app lists it and does not parse it yet. |
 
 Type bytes in `obs.rlog`: `a`/`A` access point, `s`/`S` station, `b`/`B` BLE, `d` deauth, `i`/`I` iBeacon. A lowercase letter is the first sighting (`d` is the deauth itself). An uppercase letter is a repeat or a changed sighting, including `I` and `D`. The first station sighting is stored with RSSI `-128` because the firmware does not have one yet.
 
@@ -52,11 +52,13 @@ Hits covered in this pass:
 - Meta / Ray-Ban glasses, from the name plus BLE service `0xFD5F`, with weaker company-ID rules kept separate.
 - Flock Safety's own OUI, DeFlock-style SSID patterns, the module-vendor prefixes in the Marauder flock list at low confidence, and the firmware's XUNTONG plus Penguin name check.
 - Other ALPR vendors by IEEE registrant: Genetec Inc. and Motorola Solutions. A block that is only on a community list, or that belongs to a different company, is not promoted. `00:0E:58` is Sonos and is not flagged.
-- IP cameras: Hikvision, Dahua, Wyze, Ring, Arlo, and Axis, by IEEE organization name, plus SSID patterns.
+- IP cameras and doorbells: Hikvision, Dahua, Wyze, Ring, Arlo, Axis, Blink (Blink by Amazon OUI and the documented `BLINK-XXXX` setup SSID), Nest Labs and Dropcam OUIs (not generic Google or Amazon blocks), and Eufy's `OCEAN_` HomeBase SSID. Each rule has a confidence and a citation. Device tables roll these up as a camera/doorbell category chip.
 - Hacking gear: Flipper Zero service UUIDs `0x3081`–`0x3083`, WiFi Pineapple `Pineapple_` SSIDs, Hak5's locally administered prefixes at low confidence, Alfa and Orient Power module notes, deauther `pwned` SSIDs, pwnagotchi names and the `pwnd_tot` beacon key, and Espressif OUIs only when that MAC also sent deauth frames.
 - Trackers: Apple Find My type `0x12` (not company ID `0x004C` alone), Find My Network Accessory `0xFD44`, the unwanted-tracker service, Tile `0xFEED`/`0xFEEC`, and Samsung SmartTag `0xFD5A`.
 - iBeacon, from the log type and from a decoded payload.
-- Randomized / locally administered MACs.
+- Randomized / locally administered MACs, shown as "randomized, can't identify" when no other rule hits.
+
+A generic chip vendor such as Espressif or Realtek is never treated as a device category on its own. An Espressif OUI is only flagged when that MAC also sent deauth frames.
 
 The Pineapple Pager has no published unique SSID or OUI. Hak5's PineAP notes say it can advertise an arbitrary SSID pool and randomize the BSSID, so a miss does not clear it, and the Mark-series `Pineapple_` name is not claimed as a Pager signature.
 

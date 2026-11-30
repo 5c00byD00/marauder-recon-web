@@ -20,23 +20,50 @@ import {
 
 const utf8 = new TextDecoder("utf-8", { fatal: false });
 
-export function parseMission(files: MissionFiles): ParseResult {
-  let manifest: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(files.sessionJson);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { ok: false, error: "session.json must be a JSON object" };
-    }
-    manifest = parsed as Record<string, unknown>;
-  } catch (error) {
-    return { ok: false, error: `Invalid session.json: ${error instanceof Error ? error.message : String(error)}` };
-  }
-  if (manifest.schema !== 1) return { ok: false, error: "Unsupported Recon manifest schema" };
+export function hasMagic(data: Uint8Array, magic: string): boolean {
+  return startsWith(data, magic);
+}
 
-  const observations = readObservations(files.observations);
-  if (!observations.ok) return observations;
-  const warnings = [...observations.warnings];
-  const rows = observations.records;
+/** True for a 0-byte file or a file that is only the 4-byte magic header. */
+export function isEmptyLog(data: Uint8Array, magic: string): boolean {
+  return data.length === 0 || (data.length === magic.length && startsWith(data, magic));
+}
+
+export function parseMission(files: MissionFiles): ParseResult {
+  const warnings: ParseWarning[] = [];
+  const sessionText = files.sessionJson?.trim() ?? "";
+  let manifest: Record<string, unknown>;
+  if (sessionText === "") {
+    manifest = { schema: 1 };
+    warnings.push({
+      code: "missing-session",
+      message: "No session.json was found. Mission details were reconstructed from the logs.",
+    });
+  } else {
+    try {
+      const parsed: unknown = JSON.parse(sessionText);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return { ok: false, error: "session.json must be a JSON object" };
+      }
+      manifest = parsed as Record<string, unknown>;
+    } catch (error) {
+      return { ok: false, error: `Invalid session.json: ${error instanceof Error ? error.message : String(error)}` };
+    }
+    if (manifest.schema !== 1) return { ok: false, error: "Unsupported Recon manifest schema" };
+  }
+
+  let rows: Observation[] = [];
+  if (files.observations === undefined) {
+    warnings.push({
+      code: "empty-log",
+      message: "No observation log was found. This mission was loaded with zero observations.",
+    });
+  } else {
+    const observations = readObservations(files.observations);
+    if (!observations.ok) return observations;
+    warnings.push(...observations.warnings);
+    rows = observations.records;
+  }
 
   if (files.probes !== undefined) {
     const probes = readProbes(files.probes);
@@ -64,6 +91,8 @@ export function parseMission(files: MissionFiles): ParseResult {
     }
   }
   relationships = dedupeRelationships(relationships);
+
+  if (sessionText === "") manifest = placeholderManifest(rows);
 
   return {
     ok: true,
@@ -112,6 +141,13 @@ export function parseRadioContext(text: string): { contexts: RadioContext[]; err
 }
 
 function readObservations(data: Uint8Array): { ok: true; records: Observation[]; warnings: ParseWarning[] } | { ok: false; error: string } {
+  if (isEmptyLog(data, OBS_MAGIC)) {
+    return {
+      ok: true,
+      records: [],
+      warnings: [{ code: "empty-log", message: "obs.rlog is empty, so this mission has no observations." }],
+    };
+  }
   if (!startsWith(data, OBS_MAGIC)) return { ok: false, error: "obs.rlog is not an RCN1 observation log" };
   const payload = data.subarray(4);
   const warnings: ParseWarning[] = [];
@@ -179,6 +215,7 @@ function readObservations(data: Uint8Array): { ok: true; records: Observation[];
 }
 
 function readProbes(data: Uint8Array): { ok: true; records: Observation[]; warnings: ParseWarning[] } | { ok: false; error: string } {
+  if (isEmptyLog(data, PROBE_MAGIC)) return { ok: true, records: [], warnings: [] };
   if (!startsWith(data, PROBE_MAGIC)) return { ok: false, error: "probes.rlog is not a PRB1 probe log" };
   const payload = data.subarray(4);
   const warnings: ParseWarning[] = [];
@@ -215,6 +252,7 @@ function readProbes(data: Uint8Array): { ok: true; records: Observation[]; warni
 }
 
 function readRelationships(data: Uint8Array): { ok: true; records: Relationship[]; warnings: ParseWarning[] } | { ok: false; error: string } {
+  if (isEmptyLog(data, REL_MAGIC)) return { ok: true, records: [], warnings: [] };
   if (!startsWith(data, REL_MAGIC)) return { ok: false, error: "relations.rlog is not a REL1 relationship log" };
   const payload = data.subarray(4);
   const warnings: ParseWarning[] = [];
@@ -262,6 +300,40 @@ function coordinates(latitude: number, longitude: number): { latitude: number | 
 
 function formatMac(bytes: Uint8Array): string {
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0").toUpperCase()).join(":");
+}
+
+
+function placeholderManifest(rows: Observation[]): Record<string, unknown> {
+  const wifi = rows.some(
+    (row) =>
+      row.type === "access-point" ||
+      row.type === "station" ||
+      row.type === "probe-request" ||
+      row.event === "probe" ||
+      row.event === "deauth",
+  );
+  const ble = rows.some((row) => row.type === "ble" || row.type === "ibeacon");
+  const countNew = (type: string) => rows.filter((row) => row.event === "new" && row.type === type).length;
+  return {
+    schema: 1,
+    state: "unknown",
+    mode: wifi === ble ? "unknown" : wifi ? "wifi" : "ble",
+    start_ms: 0,
+    duration_ms: rows.reduce((max, row) => Math.max(max, row.elapsed_ms), 0),
+    ap: countNew("access-point"),
+    station: countNew("station"),
+    ble: countNew("ble") + countNew("ibeacon"),
+    ibeacon: countNew("ibeacon"),
+    probe: rows.filter((row) => row.event === "probe").length,
+    repeat: rows.filter((row) => row.event === "repeat").length,
+    deauth: rows.filter((row) => row.event === "deauth").length,
+    dropped: 0,
+    gps_fix: rows.some((row) => row.latitude !== null),
+    observations: "obs.rlog",
+    probes: "probes.rlog",
+    relationships: "relations.rlog",
+    capture: "",
+  };
 }
 
 function startsWith(data: Uint8Array, magic: string): boolean {

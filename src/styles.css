@@ -87,6 +87,20 @@ th button { background: none; border: 0; padding: 0; cursor: pointer; color: var
 .cat-alpr, .cat-hacking { box-shadow: inset 3px 0 0 var(--danger); }
 .cat-camera, .cat-wearable { box-shadow: inset 3px 0 0 var(--accent); }
 .cat-tracker, .cat-beacon { box-shadow: inset 3px 0 0 var(--calm); }
+.cat-randomized, .cat-privacy { box-shadow: inset 3px 0 0 var(--muted); }
+.category-chips { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
+.category-filter { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.7rem; }
+.filter-chip {
+  border: 1px solid var(--line);
+  background: var(--bg-raise);
+  border-radius: 999px;
+  padding: 0.25rem 0.55rem;
+  min-height: 36px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.filter-chip.active { border-color: var(--accent); color: var(--text); }
+.muted { color: var(--muted); }
 .reasons { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.7rem; }
 .reason-title { margin: 0 0 0.2rem; }
 .evidence { color: var(--muted); font-size: 0.78rem; }

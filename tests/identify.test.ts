@@ -16,6 +16,9 @@ describe("vendor lookup", () => {
     expect(vendorForMac("B4:1E:52:10:20:01")).toBe("Flock Safety");
     expect(vendorForMac("02:C0:CA:10:20:0F")).toBeNull();
     expect(vendorForMac("F0:EE:7A:31:00:01")).toBe("Apple, Inc.");
+    expect(vendorForMac("70:AD:43:10:20:10")).toBe("Blink by Amazon");
+    expect(vendorForMac("64:16:66:10:20:11")).toBe("Nest Labs Inc.");
+    expect(vendorForMac("30:8C:FB:10:20:12")).toBe("Dropcam");
   });
 });
 
@@ -126,6 +129,8 @@ describe("demo mission", () => {
     expect(ids("54:E0:19:10:20:05")).toContain("ring-oui");
     expect(ids("FC:9C:98:10:20:06")).toContain("arlo-oui");
     expect(ids("00:40:8C:10:20:07")).toContain("axis-oui");
+    expect(ids("70:AD:43:10:20:10")).toContain("blink-oui");
+    expect(ids("64:16:66:10:20:11")).toContain("nest-oui");
     expect(ids("00:BF:15:10:20:08")).toContain("genetec-oui");
     expect(ids("00:04:7D:10:20:09")).toContain("motorola-solutions-oui");
     expect(ids("E4:AA:EA:10:20:0A")).toContain("flock-module-oui");
