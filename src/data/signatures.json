@@ -177,6 +177,39 @@
     ]
   },
   {
+    "id": "blink-oui",
+    "title": "Blink",
+    "category": "camera",
+    "confidence": "high",
+    "match": { "kind": "oui-org", "pattern": "^Blink by Amazon$" },
+    "because": "OUI {prefix} is registered to {org}. Those IEEE blocks belong to Blink, Amazon's camera and doorbell brand. Amazon Technologies and Amazon.com blocks are different registrants and are not matched.",
+    "sources": [
+      { "title": "IEEE MA-L registry", "url": "https://standards-oui.ieee.org/oui/oui.csv" }
+    ]
+  },
+  {
+    "id": "nest-oui",
+    "title": "Nest",
+    "category": "camera",
+    "confidence": "medium",
+    "match": { "kind": "oui-org", "pattern": "^Nest Labs Inc\\.$" },
+    "because": "OUI {prefix} is registered to {org}. Nest Labs blocks cover cameras and doorbells as well as thermostats and other Nest products, so this identifies the manufacturer, not a specific model. Google, Inc. registrations are not matched.",
+    "sources": [
+      { "title": "IEEE MA-L registry", "url": "https://standards-oui.ieee.org/oui/oui.csv" }
+    ]
+  },
+  {
+    "id": "dropcam-oui",
+    "title": "Dropcam",
+    "category": "camera",
+    "confidence": "high",
+    "match": { "kind": "oui-org", "pattern": "^Dropcam$" },
+    "because": "OUI {prefix} is registered to {org}. Dropcam made cameras and was later acquired by Nest. The registration is the company's own block, not a generic Google OUI.",
+    "sources": [
+      { "title": "IEEE MA-L registry", "url": "https://standards-oui.ieee.org/oui/oui.csv" }
+    ]
+  },
+  {
     "id": "hikvision-ssid",
     "title": "Hikvision SSID",
     "category": "camera",
@@ -252,6 +285,32 @@
     "proberBecause": "This station probed for \"{ssid}\".",
     "sources": [
       { "title": "IEEE MA-L registry (vendor name)", "url": "https://standards-oui.ieee.org/oui/oui.csv" }
+    ]
+  },
+  {
+    "id": "blink-ssid",
+    "title": "Blink SSID",
+    "category": "camera",
+    "confidence": "high",
+    "proberConfidence": "low",
+    "match": { "kind": "ssid", "pattern": "^blink-[0-9a-z]{4}$", "flags": "i" },
+    "because": "SSID \"{ssid}\" matches the BLINK-XXXX setup network Blink documents for Sync Modules, Mini cameras, video doorbells, and wired floodlights, where XXXX is the last four characters of the serial number.",
+    "proberBecause": "This station probed for \"{ssid}\", which matches Blink's documented setup network name.",
+    "sources": [
+      { "title": "Blink Support, What is the BLINK Wi-Fi network?", "url": "https://support.blinkforhome.com/en_US/what-is-the-blink-wifi-connection" }
+    ]
+  },
+  {
+    "id": "eufy-ssid",
+    "title": "Eufy HomeBase SSID",
+    "category": "camera",
+    "confidence": "high",
+    "proberConfidence": "low",
+    "match": { "kind": "ssid", "pattern": "^OCEAN_[0-9A-F]{6}$", "flags": "i" },
+    "because": "SSID \"{ssid}\" matches the OCEAN_ plus last 24 bits of the HomeBase MAC pattern used by Eufy's hidden camera and doorbell network, as documented in the USENIX WOOT 2024 Eufy study. Anker and Fantasia Trading OUIs are not used on their own, because those registrants also cover other Anker products.",
+    "proberBecause": "This station probed for \"{ssid}\", which matches the Eufy HomeBase OCEAN_ network pattern.",
+    "sources": [
+      { "title": "Goeman et al., Reverse Engineering the Eufy Ecosystem (USENIX WOOT 2024)", "url": "https://www.usenix.org/system/files/woot24-goeman.pdf" }
     ]
   },
   {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Analysis, DeviceReport } from "../lib/identify/analyze";
+import { categoryCounts, type CategoryChip } from "../lib/identify/categories";
 import type { Flag } from "../lib/identify/identify";
 import type { LoadedMission } from "../lib/recon/ingest";
 import type { Observation, Relationship } from "../lib/recon/types";
@@ -84,6 +85,7 @@ function Overview({ loaded, analysis }: { loaded: LoadedMission; analysis: Analy
   for (const device of analysis.devices) {
     for (const flag of device.flags) categories.set(flag.category, (categories.get(flag.category) ?? 0) + 1);
   }
+  const byCategory = categoryCounts(analysis.devices);
   return (
     <div className="stack">
       {mission.warnings.length > 0 && (
@@ -112,6 +114,21 @@ function Overview({ loaded, analysis }: { loaded: LoadedMission; analysis: Analy
         ))}
       </div>
       <section className="panel">
+        <h3>Categories</h3>
+        <p className="fine">Rolled up from cited rules, not from a generic chip vendor like Espressif or Realtek. A locally administered MAC with no other hit is labeled randomized, can&apos;t identify.</p>
+        {byCategory.length === 0 ? (
+          <p className="empty">No category hits in this mission.</p>
+        ) : (
+          <ul className="legend">
+            {byCategory.map((entry) => (
+              <li key={entry.id}>
+                <span className={`pill cat-${entry.id}`}>{entry.label}</span> {entry.count}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section className="panel">
         <h3>Firmware counters</h3>
         <p className="fine">
           session.json recorded ap {text(mission.manifest.ap, "—")}, station {text(mission.manifest.station, "—")}, ble {text(mission.manifest.ble, "—")}, ibeacon{" "}
@@ -137,8 +154,11 @@ function Overview({ loaded, analysis }: { loaded: LoadedMission; analysis: Analy
 }
 
 function DeviceTab({ devices, empty }: { devices: DeviceReport[]; empty: string }) {
+  const [category, setCategory] = useState("all");
+  const rows = category === "all" ? devices : devices.filter((device) => device.categories.some((chip) => chip.id === category));
   const columns: Column<DeviceReport>[] = [
     { id: "identity", label: "Identity", sortValue: (row) => identity(row), cell: (row) => <Identity device={row} /> },
+    { id: "category", label: "Category", sortValue: (row) => row.categories.map((chip) => chip.label).join(", "), cell: (row) => <CategoryChips categories={row.categories} /> },
     { id: "mac", label: "MAC", sortValue: (row) => row.mac, cell: (row) => <span className="mono">{row.mac}</span>, className: "mono" },
     { id: "vendor", label: "Vendor", sortValue: (row) => row.vendor ?? "", cell: (row) => vendorText(row) },
     { id: "rssi", label: "RSSI", sortValue: (row) => row.rssiLast, cell: (row) => `${row.rssiLast}` },
@@ -147,12 +167,20 @@ function DeviceTab({ devices, empty }: { devices: DeviceReport[]; empty: string 
     { id: "last", label: "Last", sortValue: (row) => row.lastMs, cell: (row) => formatElapsed(row.lastMs) },
     { id: "flags", label: "Flags", sortValue: (row) => row.flags.length, cell: (row) => <FlagDetails flags={row.flags} /> },
   ];
-  return <DataTable rows={devices} columns={columns} text={deviceText} rowKey={(row) => row.mac} empty={empty} initialSort="mac" />;
+  return (
+    <>
+      <CategoryFilter devices={devices} value={category} onChange={setCategory} />
+      <DataTable rows={rows} columns={columns} text={deviceText} rowKey={(row) => row.mac} empty={empty} initialSort="mac" />
+    </>
+  );
 }
 
 function BleTab({ devices }: { devices: DeviceReport[] }) {
+  const [category, setCategory] = useState("all");
+  const rows = category === "all" ? devices : devices.filter((device) => device.categories.some((chip) => chip.id === category));
   const columns: Column<DeviceReport>[] = [
     { id: "kind", label: "Kind", sortValue: (row) => (row.roles.includes("ibeacon") ? "ibeacon" : "ble"), cell: (row) => (row.roles.includes("ibeacon") ? "iBeacon" : "BLE") },
+    { id: "category", label: "Category", sortValue: (row) => row.categories.map((chip) => chip.label).join(", "), cell: (row) => <CategoryChips categories={row.categories} /> },
     { id: "mac", label: "MAC", sortValue: (row) => row.mac, cell: (row) => <span className="mono">{row.mac}</span> },
     { id: "vendor", label: "Vendor", sortValue: (row) => row.vendor ?? "", cell: (row) => vendorText(row) },
     { id: "rssi", label: "RSSI", sortValue: (row) => row.rssiLast, cell: (row) => row.rssiLast },
@@ -186,7 +214,8 @@ function BleTab({ devices }: { devices: DeviceReport[] }) {
             ))}
         </ul>
       )}
-      <DataTable rows={devices} columns={columns} text={deviceText} rowKey={(row) => row.mac} empty="No BLE or iBeacon devices in this mission." initialSort="mac" />
+      <CategoryFilter devices={devices} value={category} onChange={setCategory} />
+      <DataTable rows={rows} columns={columns} text={deviceText} rowKey={(row) => row.mac} empty="No BLE or iBeacon devices in this mission." initialSort="mac" />
     </>
   );
 }
@@ -323,23 +352,57 @@ function FlagDetails({ flags }: { flags: Flag[] }) {
   );
 }
 
+function CategoryChips({ categories }: { categories: CategoryChip[] }) {
+  if (categories.length === 0) return <span className="muted">—</span>;
+  return (
+    <span className="category-chips">
+      {categories.map((chip) => (
+        <span key={chip.id} className={`pill cat-${chip.id}`}>
+          {chip.label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function CategoryFilter({ devices, value, onChange }: { devices: DeviceReport[]; value: string; onChange: (value: string) => void }) {
+  const options = categoryCounts(devices);
+  if (options.length === 0) return null;
+  return (
+    <div className="category-filter" role="tablist" aria-label="Filter by category">
+      <button type="button" className={value === "all" ? "filter-chip active" : "filter-chip"} onClick={() => onChange("all")}>
+        All {devices.length}
+      </button>
+      {options.map((option) => (
+        <button key={option.id} type="button" className={value === option.id ? "filter-chip active" : "filter-chip"} onClick={() => onChange(option.id)}>
+          <span className={`pill cat-${option.id}`}>{option.label}</span> {option.count}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Identity({ device }: { device: DeviceReport }) {
-  const named = device.flags.find((flag) => flag.category !== "privacy");
-  return <span>{named?.title ?? (device.randomized ? "Local MAC" : "Unclassified")}</span>;
+  const named = device.flags.find((flag) => flag.category !== "privacy" && flag.category !== "activity");
+  if (named) return <span>{named.title}</span>;
+  if (device.randomized) return <span>randomized, can&apos;t identify</span>;
+  return <span>Unclassified</span>;
 }
 
 function vendorText(device: DeviceReport): string {
   if (device.group) return "Group address";
-  if (device.randomized) return "Locally administered";
+  if (device.randomized) {
+    return device.categories.some((chip) => chip.id !== "randomized") ? "Locally administered" : "randomized, can't identify";
+  }
   return device.vendor ?? "Unknown OUI";
 }
 
 function identity(device: DeviceReport): string {
-  return device.flags.find((flag) => flag.category !== "privacy")?.title ?? device.vendor ?? device.mac;
+  return device.flags.find((flag) => flag.category !== "privacy" && flag.category !== "activity")?.title ?? (device.randomized ? "randomized, can't identify" : (device.vendor ?? device.mac));
 }
 
 function deviceText(device: DeviceReport): string {
-  return [device.mac, device.vendor ?? "", device.roles.join(" "), device.probeSsids.join(" "), device.flags.map((flag) => `${flag.title} ${flag.because}`).join(" "), device.ibeacon?.uuid ?? ""].join(" ");
+  return [device.mac, device.vendor ?? "", device.categories.map((chip) => chip.label).join(" "), device.roles.join(" "), device.probeSsids.join(" "), device.flags.map((flag) => `${flag.title} ${flag.because}`).join(" "), device.ibeacon?.uuid ?? ""].join(" ");
 }
 
 function countNew(rows: Observation[], type: string): number {
